@@ -114,6 +114,19 @@ contract AntiSnipeRampHookTest is ForgeTest {
         hook.configure(other, AntiSnipeRampHook.Config(END_FEE, START_FEE, RAMP, MAX_SWAP));
     }
 
+    /// @dev Configuration is only frozen by initialization, not by the first `configure` call, so whoever configures last
+    /// before `initialize` sets the terms. Creators should configure and initialize in one transaction.
+    function test_configure_canBeRepeatedUntilThePoolIsInitialized() public {
+        PoolKey memory other = PoolKey(currency0, currency1, LPFeeLibrary.DYNAMIC_FEE_FLAG, 120, IHooks(address(hook)));
+        hook.configure(other, AntiSnipeRampHook.Config(START_FEE, END_FEE, RAMP, MAX_SWAP));
+        hook.configure(other, AntiSnipeRampHook.Config(START_FEE / 2, END_FEE, RAMP * 2, 0));
+        (uint24 startFee, uint24 endFee, uint32 rampSeconds, uint128 maxSwap) = hook.configOf(other.toId());
+        assertEq(startFee, START_FEE / 2);
+        assertEq(endFee, END_FEE);
+        assertEq(rampSeconds, RAMP * 2);
+        assertEq(maxSwap, 0);
+    }
+
     function test_initialize_withoutConfiguration_reverts() public {
         PoolKey memory unconfigured =
             PoolKey(currency0, currency1, LPFeeLibrary.DYNAMIC_FEE_FLAG, 120, IHooks(address(hook)));

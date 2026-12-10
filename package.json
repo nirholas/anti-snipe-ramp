@@ -2,7 +2,7 @@
   "name": "anti-snipe-ramp",
   "version": "1.0.0",
   "private": true,
-  "description": "Opens a pool at a punitive fee that decays to normal over a fixed window, and pays every cent of the difference to liquidity providers rather than to the deployer.",
+  "description": "AntiSnipeRamp is a Uniswap v4 hook that opens a pool at a high swap fee decaying linearly to a normal fee, so launch snipers pay liquidity providers, not the deployer. Optional per-swap size cap, unaudited.",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
@@ -13,17 +13,21 @@
     "uniswap",
     "uniswap-v4",
     "uniswap-hooks",
-    "defi",
-    "amm",
     "solidity",
-    "launch",
-    "anti-snipe",
+    "foundry",
+    "defi",
     "dynamic-fee",
-    "no-admin"
+    "anti-sniping",
+    "token-launch",
+    "fee-decay",
+    "mev"
   ],
   "scripts": {
     "build": "node web/build.mjs",
     "contracts:build": "forge build",
     "contracts:test": "forge test"
+  },
+  "bugs": {
+    "url": "https://github.com/nirholas/anti-snipe-ramp/issues"
   }
 }

@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AntiSnipeRamp: Opens a pool at a punitive fee that decays to normal over a fixed window, and pays every cent of the difference to liquidity providers rather than to the deployer</title>
-<meta name="description" content="Opens a pool at a punitive fee that decays to normal over a fixed window, and pays every cent of the difference to liquidity providers rather than to the deployer.">
+<title>AntiSnipeRamp: Uniswap v4 hook with a decaying launch fee</title>
+<meta name="description" content="AntiSnipeRamp is a Uniswap v4 hook that opens a pool at a high swap fee decaying linearly to a normal fee, so launch snipers pay liquidity providers, not the deployer. Optional per-swap size cap, unaudited.">
 <link rel="canonical" href="https://anti-snipe-ramp.pages.dev/">
 <meta name="robots" content="index, follow, max-image-preview:large">
 <meta name="theme-color" content="#07080b">
@@ -12,20 +12,20 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="AntiSnipeRamp">
 <meta property="og:title" content="AntiSnipeRamp">
-<meta property="og:description" content="Opens a pool at a punitive fee that decays to normal over a fixed window, and pays every cent of the difference to liquidity providers rather than to the deployer.">
+<meta property="og:description" content="AntiSnipeRamp is a Uniswap v4 hook that opens a pool at a high swap fee decaying linearly to a normal fee, so launch snipers pay liquidity providers, not the deployer. Optional per-swap size cap, unaudited.">
 <meta property="og:url" content="https://anti-snipe-ramp.pages.dev/">
 <meta property="og:image" content="https://anti-snipe-ramp.pages.dev/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="AntiSnipeRamp">
-<meta name="twitter:description" content="Opens a pool at a punitive fee that decays to normal over a fixed window, and pays every cent of the difference to liquidity providers rather than to the deployer.">
+<meta name="twitter:description" content="AntiSnipeRamp is a Uniswap v4 hook that opens a pool at a high swap fee decaying linearly to a normal fee, so launch snipers pay liquidity providers, not the deployer. Optional per-swap size cap, unaudited.">
 <meta name="twitter:image" content="https://anti-snipe-ramp.pages.dev/og.png">
 
 <link rel="stylesheet" href="/assets/site.css">
 <link rel="alternate" type="text/plain" title="For language models" href="/llms.txt">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}</script>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareSourceCode","name":"AntiSnipeRamp","description":"Opens a pool at a punitive fee that decays to normal over a fixed window, and pays every cent of the difference to liquidity providers rather than to the deployer.","url":"https://anti-snipe-ramp.pages.dev","codeRepository":"https://github.com/nirholas/anti-snipe-ramp","programmingLanguage":"Solidity","runtimePlatform":"Ethereum Virtual Machine","license":"https://www.apache.org/licenses/LICENSE-2.0","keywords":"launch, anti-snipe, dynamic-fee, no-admin","isPartOf":{"@type":"WebSite","name":"HookForge","url":"https://hookforge.pages.dev"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareSourceCode","name":"AntiSnipeRamp","description":"AntiSnipeRamp is a Uniswap v4 hook that opens a pool at a high swap fee decaying linearly to a normal fee, so launch snipers pay liquidity providers, not the deployer. Optional per-swap size cap, unaudited.","url":"https://anti-snipe-ramp.pages.dev","codeRepository":"https://github.com/nirholas/anti-snipe-ramp","programmingLanguage":"Solidity","runtimePlatform":"Ethereum Virtual Machine","license":"https://www.apache.org/licenses/LICENSE-2.0","keywords":"launch, anti-snipe, dynamic-fee, no-admin","isPartOf":{"@type":"WebSite","name":"HookForge","url":"https://hookforge.pages.dev"}}</script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -82,6 +82,7 @@
     <div class="callout callout--warn"><h3>Where it does not help</h3><p>The size cap is per swap, not per address: a hook sees the router that called the PoolManager, not the person behind it, so a determined buyer can split across transactions. The cap raises the cost of sniping rather than preventing it, and the fee ramp is what does the real work.</p></div>
 
     <h2 id="using">Using it</h2>
+    <p>Deploy the hook with the chain's v4 <code>PoolManager</code> as its only constructor argument. <code>configure</code> is locked only by pool initialization, so call it and <code>initialize</code> in the same transaction, and add liquidity then too: the ramp clock starts at initialization.</p>
     <p>
       Uniswap v4 removed <code>hookData</code> from <code>initialize</code>, so per-pool parameters arrive out of band.
       Fix them for a pool key whose pool does not exist yet, then initialize. Nobody can change them afterwards,
@@ -106,20 +107,8 @@ poolManager.initialize(key, startingSqrtPriceX96);</code></pre>
         <tbody><tr><td><code>startFee</code></td><td><code>uint24</code></td><td>hundredths of a bip (<code>3000</code> = 0.30%)</td></tr>
           <tr><td><code>endFee</code></td><td><code>uint24</code></td><td>hundredths of a bip (<code>3000</code> = 0.30%)</td></tr>
           <tr><td><code>rampSeconds</code></td><td><code>uint32</code></td><td>seconds</td></tr>
-          <tr><td><code>maxSwapDuringRamp</code></td><td><code>uint128</code></td><td>seconds</td></tr></tbody>
+          <tr><td><code>maxSwapDuringRamp</code></td><td><code>uint128</code></td><td>raw units of the specified currency, <code>0</code> disables the cap</td></tr></tbody>
       </table>
-
-    <h3>From TypeScript</h3>
-    <pre><code>npm i @hookforge/sdk
-
-import {getHook, hookAddress, poolKeyFor} from "@hookforge/sdk";
-
-const hook = getHook("anti-snipe-ramp");
-const key  = poolKeyFor({
-  hook: hookAddress("anti-snipe-ramp", 8453),   // Base
-  currencyA: USDC, currencyB: WETH,
-  tickSpacing: 60, dynamicFee: true,
-});</code></pre>
 
     <h2>What it reverts with</h2>
     <table>
